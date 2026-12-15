@@ -1,0 +1,53 @@
+name: Generate Datasets & Run EDA Notebooks
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src/**"
+      - "notebooks/**"
+
+permissions:
+  contents: write
+
+jobs:
+  build-analysis:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt nbconvert ipykernel
+
+      - name: Generate raw datasets
+        run: python src/generate_raw_datasets.py
+
+      - name: Execute Jupyter Notebooks (if present)
+        run: |
+          mkdir -p assets
+          for nb in notebooks/*.ipynb; do
+            if [ -f "$nb" ]; then
+              jupyter nbconvert --to notebook --execute --inplace "$nb"
+            fi
+          done
+
+      - name: Commit generated data, executed notebooks & charts
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data/ assets/ notebooks/
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Build datasets and execute EDA notebooks"
+            git push
+          fi
