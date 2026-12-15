@@ -10,6 +10,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-eda-pipeline
+  cancel-in-progress: false
+
 jobs:
   build-analysis:
     runs-on: ubuntu-latest
@@ -17,6 +21,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -31,7 +37,7 @@ jobs:
       - name: Generate raw datasets
         run: python src/generate_raw_datasets.py
 
-      - name: Execute Jupyter Notebooks (if present)
+      - name: Execute Jupyter Notebooks
         run: |
           mkdir -p assets
           for nb in notebooks/*.ipynb; do
@@ -49,5 +55,6 @@ jobs:
             echo "No changes to commit."
           else
             git commit -m "Build datasets and execute EDA notebooks"
-            git push
+            git pull --rebase origin main
+            git push origin main
           fi
